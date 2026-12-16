@@ -1,25 +1,30 @@
-# RETAIL DATA WAREHOUSE – DATA PROFILING REPORT
+# RETAIL DATA WAREHOUSE – COMPLETE DATA PROFILING REPORT
 
 ## 1. Project Overview
 
-**Project Name:** Retail Data Warehouse (SCD Type 2)  
-**Database:** retail_dwh  
-**Dataset:** Brazilian E-Commerce Public Dataset (Olist)  
-**Source Layer:** Raw  
-**Tools Used:** SQL Server Management Studio (SSMS), VS Code, GitHub
+| Attribute | Details |
+|---|---|
+| Project Name | Retail Data Warehouse (SCD Type 2) |
+| Database | retail_dwh |
+| Dataset | Brazilian E-Commerce Public Dataset (Olist) |
+| Source Layer | Raw |
+| Database Tool | Microsoft SQL Server Management Studio |
+| Development Tool | VS Code |
+| Version Control | GitHub |
+| Query Language | T-SQL |
 
 ### Objective
 
-The objective of data profiling is to understand the quality, completeness and consistency of the raw data before transforming it into staging tables.
+The objective of data profiling is to understand the quality, completeness, consistency and reliability of the raw dataset before transforming it into staging tables.
 
-The following checks were performed:
+The following activities were performed:
 
 1. Row Count Analysis
 2. NULL Value Analysis
 3. Duplicate Record Analysis
 4. Orphan Record Analysis
 5. Data Consistency Checks
-6. Business-Level Data Exploration
+6. Business-Level Data Investigation
 
 ---
 
@@ -37,7 +42,7 @@ To verify whether all nine CSV files were successfully imported into the SQL Ser
 
 ### Results
 
-| Table Name | Total Records | Expected Records | Status |
+| Table Name | Actual Records | Expected Records | Status |
 |---|---:|---:|---|
 | olist_customers_dataset | 99,441 | 99,441 | Match |
 | olist_geolocation_dataset | 1,000,163 | 1,000,163 | Match |
@@ -49,17 +54,17 @@ To verify whether all nine CSV files were successfully imported into the SQL Ser
 | olist_sellers_dataset | 3,095 | 3,095 | Match |
 | product_category_name_translation | 72 | 71 | Investigate |
 
-**Total records across all nine tables: 1,550,923**
+**Total records imported: 1,550,923**
 
 ### Findings
 
 - Eight tables match the expected dataset record counts.
-- The category translation table contains 72 records instead of the expected 71.
-- The additional record needs investigation to determine whether the CSV header was imported as data.
+- The category translation table contains one additional record.
+- Further investigation confirmed that the additional record is the original CSV header.
 
-### Conclusion
+**Conclusion:**
 
-The initial data ingestion appears successful for eight tables. The category translation table requires an additional validation check.
+The data ingestion was successful. However, the category translation table requires header-row handling during staging.
 
 ---
 
@@ -77,7 +82,7 @@ To identify missing values in important columns across all nine tables.
 - SUM()
 - COUNT()
 
-### 3.1 Customers Table
+## 3.1 Customers Table
 
 | Column | Missing Records |
 |---|---:|
@@ -86,9 +91,9 @@ To identify missing values in important columns across all nine tables.
 | customer_city | 0 |
 | customer_state | 0 |
 
-**Finding:** No missing values were found in the checked customer columns.
+**Finding:** No missing values were identified in the checked customer columns.
 
-### 3.2 Orders Table
+## 3.2 Orders Table
 
 | Column | Missing Records |
 |---|---:|
@@ -103,11 +108,11 @@ To identify missing values in important columns across all nine tables.
 
 The orders table contains missing timestamps.
 
-These missing values are not automatically errors because orders can be canceled, shipped or still in processing.
+These missing values are not automatically errors because orders may be canceled, shipped or still in processing.
 
 Further investigation was performed by grouping missing delivery dates according to order status.
 
-#### Delivery Date Analysis by Order Status
+### Delivery Date Analysis by Order Status
 
 | Order Status | Total Orders | Missing Delivery Dates |
 |---|---:|---:|
@@ -121,13 +126,9 @@ Further investigation was performed by grouping missing delivery dates according
 | approved | 2 | 2 |
 | **Total** | **99,441** | **2,965** |
 
-#### Detailed Findings
+### Investigation of Delivered Orders
 
-- Most missing delivery dates belong to orders that have not been delivered.
-- Eight orders marked as delivered have missing customer delivery timestamps.
-- Six canceled orders have non-NULL customer delivery timestamps and require investigation.
-
-#### Investigation of Eight Delivered Orders
+Eight orders marked as delivered were found to have missing customer delivery timestamps.
 
 | Metric | Result |
 |---|---:|
@@ -135,14 +136,36 @@ Further investigation was performed by grouping missing delivery dates according
 | Orders with carrier timestamp | 7 |
 | Orders without carrier timestamp | 1 |
 | Orders with customer delivery timestamp | 0 |
+| Average purchase-to-carrier interval | 3.29 calendar days |
 
-The average purchase-to-carrier interval for the seven orders with available timestamps was approximately 3.29 calendar days.
+**Additional Findings:**
+
+- Seven orders had carrier handover timestamps.
+- One order was missing both carrier handover and customer delivery timestamps.
+- All eight orders had estimated delivery dates.
+- The actual customer delivery duration cannot be calculated for these records.
 
 **Conclusion:**
 
-Eight delivered orders have incomplete delivery tracking information. These records should be flagged for investigation during staging transformations.
+These eight orders indicate incomplete delivery tracking information and should be flagged for further investigation during staging.
 
-### 3.3 Products Table
+### Canceled Order Investigation
+
+Six canceled orders were identified with actual customer delivery timestamps.
+
+These records also contained carrier handover timestamps.
+
+**Finding:**
+
+The records have unusual order histories because they are marked as canceled despite containing delivery tracking information.
+
+Possible explanations include cancellation after shipment or unusual order status histories.
+
+**Conclusion:**
+
+These six records require further investigation. They should not automatically be considered incorrect or deleted.
+
+## 3.3 Products Table
 
 | Column | Missing Records |
 |---|---:|
@@ -153,17 +176,21 @@ Eight delivered orders have incomplete delivery tracking information. These reco
 | product_height_cm | 2 |
 | product_width_cm | 2 |
 
-**Finding:**
+**Findings:**
 
 - 610 products have missing category information.
-- Two records have missing product weight.
-- Two records have missing product dimensions.
+- Two records have missing weight.
+- Two records have missing length, height and width.
 
 **Business Impact:**
 
-Missing product categories can affect category-level sales reporting. Missing product dimensions can affect shipping and logistics analysis.
+Missing categories can affect category-level sales reports. Missing dimensions can affect shipping and logistics analysis.
 
-### 3.4 Order Items Table
+**Action:**
+
+Preserve these products and handle missing attributes through appropriate staging rules.
+
+## 3.4 Order Items Table
 
 | Column | Missing Records |
 |---|---:|
@@ -175,7 +202,7 @@ Missing product categories can affect category-level sales reporting. Missing pr
 
 **Finding:** No missing values were found in the checked columns.
 
-### 3.5 Order Payments Table
+## 3.5 Order Payments Table
 
 | Column | Missing Records |
 |---|---:|
@@ -185,7 +212,7 @@ Missing product categories can affect category-level sales reporting. Missing pr
 
 **Finding:** No missing values were found in the checked payment columns.
 
-### 3.6 Order Reviews Table
+## 3.6 Order Reviews Table
 
 | Column | Missing Records |
 |---|---:|
@@ -202,11 +229,11 @@ This represents approximately 58.71% of all review records.
 
 **Business Interpretation:**
 
-Customers can provide a rating without writing a comment. Therefore, missing review comments should not automatically be treated as invalid records.
+Customers can submit a rating without writing a comment. Therefore, missing comments should not automatically be treated as invalid records.
 
-Review scores are still available for customer satisfaction analysis.
+Review scores remain available for customer satisfaction analysis.
 
-### 3.7 Sellers Table
+## 3.7 Sellers Table
 
 | Column | Missing Records |
 |---|---:|
@@ -214,9 +241,9 @@ Review scores are still available for customer satisfaction analysis.
 | seller_city | 0 |
 | seller_state | 0 |
 
-**Finding:** No missing values were found in the checked seller columns.
+**Finding:** No missing values were identified in the checked seller columns.
 
-### 3.8 Geolocation Table
+## 3.8 Geolocation Table
 
 | Column | Missing Records |
 |---|---:|
@@ -232,9 +259,9 @@ Review scores are still available for customer satisfaction analysis.
 
 **Business Impact:**
 
-Incomplete geographical coordinates may affect location-based analysis and geographical mapping.
+Incomplete coordinates may affect geographical mapping and location-based analysis.
 
-### 3.9 Category Translation Table
+## 3.9 Category Translation Table
 
 | Column | Missing Records |
 |---|---:|
@@ -243,7 +270,7 @@ Incomplete geographical coordinates may affect location-based analysis and geogr
 
 **Finding:** No missing values were found in either imported column.
 
-Note: The columns are currently named column1 and column2 and should be renamed appropriately in staging.
+The columns are currently named column1 and column2 and should be renamed appropriately during staging.
 
 ---
 
@@ -269,28 +296,28 @@ To identify repeated records using the expected unique identifiers of each table
 | Sellers | seller_id | No duplicates |
 | Order Items | order_id, order_item_id | No duplicates |
 | Payments | order_id, payment_sequential | No duplicates |
-| Reviews | review_id | Duplicates found |
-| Reviews | review_id, order_id | No duplicates |
-| Category Translation | column1 | No duplicates |
+| Reviews | review_id | Duplicates initially identified; final count pending |
+| Reviews | review_id, order_id | No duplicates found |
+| Category Translation | column1 | No duplicates found |
 | Geolocation | All five columns | Repeated records found |
 
-### 4.1 Review ID Investigation
+## 4.1 Review ID Investigation
 
-**Finding:**
-
-Multiple review IDs appear more than once in the reviews table.
+Repeated review IDs were identified in the initial duplicate check.
 
 However, the combination of review_id and order_id did not return duplicates.
 
-**Interpretation:**
+A subsequent detailed inspection did not display matching records in the captured result.
 
-Repeated review IDs require further investigation. The records should be compared using their order IDs, scores, comments and timestamps before deciding whether they represent duplicate or legitimate review records.
+**Conclusion:**
 
-### 4.2 Geolocation Duplicate Investigation
+The review ID results require a final recheck before deciding whether repeated review IDs represent legitimate records or duplicate data.
 
-**Finding:**
+No review records have been removed.
 
-Repeated combinations were found across all five geolocation columns:
+## 4.2 Geolocation Duplicate Investigation
+
+The geolocation table contains repeated combinations across all five columns:
 
 - geolocation_zip_code_prefix
 - geolocation_lat
@@ -298,15 +325,27 @@ Repeated combinations were found across all five geolocation columns:
 - geolocation_city
 - geolocation_state
 
-Some combinations appeared multiple times.
+### Actual Results
+
+| Metric | Result |
+|---|---:|
+| Duplicate Groups | 128,270 |
+| Rows in Duplicate Groups | 390,424 |
+| Extra Duplicate Rows | 262,154 |
 
 **Interpretation:**
 
-The geolocation table contains repeated coordinate records.
+- 128,270 unique combinations appear more than once.
+- 390,424 records belong to those repeated groups.
+- 262,154 records are additional copies beyond one record per group.
 
-These should be investigated before deciding how to handle them in staging.
+**Business Impact:**
 
-Note: Repeated ZIP codes alone are not considered duplicates because a ZIP code can have multiple geographical coordinates.
+Repeated geographical records may increase storage and inflate results when joining the geolocation table with other tables.
+
+**Action:**
+
+Use ROW_NUMBER() during staging to identify repeated combinations and retain one representative record per identical combination, after validating the intended deduplication rule.
 
 ---
 
@@ -323,102 +362,163 @@ To identify records that reference IDs which do not exist in their corresponding
 - WHERE
 - IS NULL
 
-### Relationships to Validate
+### Results
 
-| Child Table | Parent Table | Relationship |
-|---|---|---|
-| Order Items | Orders | order_id |
-| Order Items | Products | product_id |
-| Order Items | Sellers | seller_id |
-| Orders | Customers | customer_id |
-| Payments | Orders | order_id |
+| Child Table | Parent Table | Relationship | Orphan Count |
+|---|---|---|---:|
+| Order Items | Orders | order_id | 0 |
+| Order Items | Products | product_id | 0 |
+| Order Items | Sellers | seller_id | 0 |
+| Orders | Customers | customer_id | 0 |
+| Payments | Orders | order_id | 0 |
+| Reviews | Orders | order_id | Pending confirmation |
 
-### Current Status
+### Findings
 
-Pending execution and validation.
+Five relationship checks returned zero orphan records.
 
-No orphan record counts have been documented yet.
+This indicates that the checked child records have matching parent records.
+
+The review-to-orders relationship still needs a final count query.
+
+**Conclusion:**
+
+No orphan records were identified in the five confirmed relationships.
 
 ---
 
-# 6. ADDITIONAL DATA QUALITY CHECKS
+# 6. CATEGORY TRANSLATION INVESTIGATION
 
-The following checks are planned to identify invalid or unusual values.
+### Objective
+
+To investigate why the category translation table contains one additional record.
+
+### Actual Finding
+
+The following record was found in the table:
+
+| column1 | column2 |
+|---|---|
+| product_category_name | product_category_name_english |
+
+This is the original CSV header imported as a data record.
+
+### Results
+
+| Metric | Count |
+|---|---:|
+| Total Imported Rows | 72 |
+| Actual Category Records | 71 |
+| Extra Header Records | 1 |
+
+**Action During Staging:**
+
+- Exclude the imported header row.
+- Rename column1 to product_category_name.
+- Rename column2 to product_category_name_english.
+
+The raw table will remain unchanged.
+
+---
+
+# 7. ADDITIONAL DATA QUALITY INVESTIGATION
+
+## 7.1 Payment Values
+
+The payment investigation screenshot showed eight zero-value payment records.
+
+The visible payment types included:
+
+- not_defined
+- voucher
+
+**Finding:**
+
+Zero-value payment records require further investigation to understand whether they represent valid voucher transactions or other unusual payment scenarios.
+
+The total count of non-positive payments still requires final confirmation.
+
+## 7.2 Product Categories
+
+610 products have NULL category names.
+
+These records should be retained in staging and assigned an appropriate missing-category classification if required for reporting.
+
+## 7.3 Product Dimensions
+
+Two records have missing weight and dimension attributes.
+
+These should be flagged for further investigation.
+
+## 7.4 Delivery Tracking
+
+Eight delivered orders have missing customer delivery timestamps.
+
+Six canceled orders have delivery timestamps.
+
+These records require investigation before creating delivery performance metrics.
+
+---
+
+# 8. ADDITIONAL DATA CONSISTENCY CHECKS
+
+The following checks have been identified but still require final result validation.
 
 | Check | Purpose | Status |
 |---|---|---|
-| Unique order statuses | Understand available order statuses | Pending |
+| Unique order statuses | Identify available order statuses | Completed: 8 statuses found |
 | Invalid review scores | Identify scores outside 1–5 | Pending |
 | Negative product prices | Identify invalid prices | Pending |
 | Negative freight values | Identify invalid shipping charges | Pending |
-| Non-positive payment values | Investigate unusual payment amounts | Pending |
-| Blank customer cities | Identify empty or whitespace-only values | Pending |
-| Invalid delivery chronology | Identify delivery dates earlier than purchase dates | Pending |
-| Category translation header | Investigate additional imported record | Pending |
-| Canceled orders with delivery dates | Investigate six unusual records | Pending |
+| Non-positive payment values | Investigate zero and negative payments | Initial zero-value records observed |
+| Blank customer cities | Identify blank or whitespace-only values | Pending |
+| Invalid delivery chronology | Identify delivery before purchase | Pending |
+| Product categories without translations | Identify missing translations | Pending |
+| Duplicate review IDs | Confirm repeated review records | Pending final validation |
+| Orphan review records | Validate review-to-order relationship | Pending final validation |
 
 ---
 
-# 7. OVERALL DATA QUALITY OBSERVATIONS
+# 9. OVERALL DATA QUALITY FINDINGS
 
-Based on the checks performed so far, the following observations were identified.
+Based on the profiling and investigation completed so far, the following issues were identified.
 
-### 1. Data Ingestion
-
-Eight out of nine tables match the expected record counts. The category translation table contains one additional record requiring investigation.
-
-### 2. Missing Values
-
-Missing values were identified in orders, products, reviews and geolocation tables.
-
-Some missing values are expected based on business processes, such as delivery dates for orders that have not been delivered.
-
-### 3. Duplicate Records
-
-The customer, order, product and seller identifiers passed their respective duplicate checks.
-
-Repeated review IDs and geolocation combinations were identified and require further investigation.
-
-### 4. Delivery Tracking
-
-Eight delivered orders have missing actual delivery timestamps. Seven have carrier timestamps, while one is also missing its carrier timestamp.
-
-### 5. Product Information
-
-610 products have missing category information, which may affect product category reporting.
-
-### 6. Customer Reviews
-
-58,256 review records have missing written comments. However, their review scores are available.
-
-### 7. Geographical Information
-
-Missing latitude and longitude values may affect geographical analysis.
+| Area | Finding | Action |
+|---|---|---|
+| Data ingestion | One extra category header record | Exclude during staging |
+| Orders | 2,965 missing delivery dates | Investigate by order status |
+| Delivered orders | 8 missing actual delivery timestamps | Flag for investigation |
+| Canceled orders | 6 have delivery timestamps | Investigate unusual order histories |
+| Products | 610 missing categories | Handle missing categories |
+| Products | 2 records with missing dimensions | Flag missing attributes |
+| Reviews | 58,256 missing comments | Preserve ratings |
+| Reviews | Repeated review IDs initially identified | Revalidate |
+| Geolocation | 262,154 extra repeated rows | Deduplicate in staging |
+| Geolocation | Missing coordinates | Handle incomplete locations |
+| Payments | Zero-value records observed | Investigate payment types |
+| Relationships | Five orphan checks returned zero | No issue identified in checked relationships |
 
 ---
 
-# 8. ACTION ITEMS BEFORE STAGING
 
-The following activities must be completed before moving to the staging layer.
 
-1. Investigate the additional category translation record.
-2. Investigate eight delivered orders with missing delivery timestamps.
-3. Investigate six canceled orders with delivery timestamps.
-4. Inspect products with missing category information.
-5. Investigate repeated review IDs.
-6. Calculate the number of repeated geolocation records.
-7. Complete orphan record checks.
-8. Execute additional data consistency checks.
-9. Finalize data quality observations.
+# 11. CONCLUSION
 
----
+The data profiling exercise evaluated the completeness, uniqueness, consistency and relationships of the Olist raw dataset.
 
-# 9. CONCLUSION
+A total of 1,550,923 records were imported across nine raw tables.
 
-The initial profiling exercise helped evaluate the completeness, uniqueness and consistency of the Olist raw dataset.
+The analysis identified missing delivery timestamps, missing product categories, missing review comments, incomplete geographical coordinates, repeated geolocation records, repeated review IDs requiring validation and an additional CSV header record in the category translation table.
 
-A total of 1,550,923 records were imported across nine tables.
+The orphan checks performed on five table relationships returned zero records.
 
-The analysis identified missing timestamps, missing product categories, missing review comments, incomplete geographical coordinates, repeated review IDs and repeated geolocation records.
+The analysis also identified unusual order histories involving delivered orders with missing delivery timestamps and canceled orders with actual delivery timestamps.
 
-The raw layer will remain unchanged.
+These findings will guide the staging transformation process.
+
+The raw layer will remain unchanged to preserve the original source data.
+
+Data cleaning and transformation will be performed in the staging layer using SQL Server.
+
+
+
